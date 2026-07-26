@@ -1,0 +1,17 @@
+# Backend (Maven/Java)
+backend/target/
+*.class
+*.iml
+
+# Frontend (Node/Vite) - ready for Milestone 3
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
