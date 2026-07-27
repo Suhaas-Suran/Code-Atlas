@@ -1,5 +1,7 @@
 package com.suhaas.codeatlas.controller;
 
+import com.suhaas.codeatlas.dto.RepoStatsResponse;
+import com.suhaas.codeatlas.service.StatsService;
 import com.suhaas.codeatlas.dto.ClassesResponse;
 import com.suhaas.codeatlas.dto.RepoImportRequest;
 import com.suhaas.codeatlas.dto.RepoImportResponse;
@@ -19,13 +21,16 @@ public class RepoController {
     private final RepoImportService repoImportService;
     private final RepoRegistry repoRegistry;
     private final FileContentService fileContentService;
+    private final StatsService statsService;
 
     public RepoController(RepoImportService repoImportService,
                           RepoRegistry repoRegistry,
-                          FileContentService fileContentService) {
+                          FileContentService fileContentService,
+                          StatsService statsService) {
         this.repoImportService = repoImportService;
         this.repoRegistry = repoRegistry;
         this.fileContentService = fileContentService;
+        this.statsService = statsService;
     }
 
     @PostMapping("/import")
@@ -51,6 +56,12 @@ public class RepoController {
     public String getFileContent(@PathVariable String repoId, @RequestParam String path) {
         IndexedRepository repo = findOrThrow(repoId);
         return fileContentService.readFile(repo.getLocalPath(), path);
+    }
+
+    @GetMapping("/{repoId}/stats")
+    public RepoStatsResponse getStats(@PathVariable String repoId) {
+        IndexedRepository repo = findOrThrow(repoId);
+        return statsService.computeStats(repo);
     }
 
     private IndexedRepository findOrThrow(String repoId) {

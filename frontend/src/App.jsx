@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import FileTreeNode from './FileTreeNode';
 
@@ -9,10 +9,20 @@ function App() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [repo, setRepo] = useState(null);
+    const [stats, setStats] = useState(null);
 
     const [selectedPath, setSelectedPath] = useState(null);
     const [fileContent, setFileContent] = useState('');
     const [fileLoading, setFileLoading] = useState(false);
+
+    useEffect(() => {
+        if (!repo) return;
+
+        fetch(`${API_BASE_URL}/api/repos/${repo.repoId}/stats`)
+            .then((res) => res.json())
+            .then(setStats)
+            .catch(() => setStats(null));
+    }, [repo]);
 
     async function handleImport(e) {
         e.preventDefault();
@@ -67,6 +77,12 @@ function App() {
                     <p style={{ fontSize: '0.8rem', color: '#666' }}>
                         {repo.totalFiles} files, {repo.javaFileCount} Java
                     </p>
+                    {stats && (
+                        <div style={{ fontSize: '0.75rem', color: '#444', marginBottom: '0.5rem' }}>
+                            <div>{stats.classCount} classes · {stats.interfaceCount} interfaces</div>
+                            <div>{stats.controllerCount} controllers · {stats.serviceCount} services · {stats.repositoryCount} repos</div>
+                        </div>
+                    )}
                     <FileTreeNode
                         node={repo.fileTree}
                         onFileSelect={handleFileSelect}
