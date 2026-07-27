@@ -1,173 +1,316 @@
 # Code Atlas
 
-Code Atlas analyzes public Java repositories from GitHub by cloning, indexing, and parsing their source code into structured metadata.
+Paste a public GitHub repository URL, clone it, index its Java files, parse them into structured metadata, and browse the code — with class dependency visualization and search still to come.
 
-The long-term goal is to provide an interactive way to explore a codebase, inspect its structure, and visualize dependencies between classes.
+## Status: Milestone 3 Complete — Clone, Index, Parse, and Browse
 
-## Current Status
+Milestones 1–3 are complete. Code Atlas now works end-to-end as a usable application:
 
-**Milestone 2 complete — Clone, Index & Parse**
+1. Paste a public GitHub repository URL into the frontend.
+2. The backend shallow-clones the repository using JGit.
+3. The backend walks the repository's file tree and identifies `.java` files.
+4. Every `.java` file is parsed using JavaParser into structured metadata:
 
-The backend import pipeline is fully functional:
-
-1. Submit a public GitHub repository URL.
-2. The repository is shallow-cloned using JGit.
-3. The repository tree is indexed and `.java` files are identified.
-4. Each Java file is parsed with JavaParser.
-5. Structured metadata is extracted for top-level classes, interfaces, and enums, including:
-
-    * Package and imports
+    * Classes
+    * Interfaces
+    * Enums
     * Fields
     * Methods
-    * Superclass
-    * Implemented interfaces
-6. Repository metadata, file structure, and parsed classes are exposed through REST endpoints.
+    * Imports
+    * Inheritance
+5. The frontend displays a collapsible file explorer connected to a Monaco Editor code viewer with Java syntax highlighting.
 
-Parse failures are isolated per file. If JavaParser cannot parse a particular file, the failure is recorded and the rest of the repository continues processing normally.
+A single file that fails to parse is recorded as a failure and skipped. It never aborts the rest of the repository import.
+
+---
+
+## Project Structure
+
+```text
+code-atlas/
+├── backend/    Spring Boot API (Java 17, JGit, JavaParser)
+└── frontend/   React + Vite app (File Explorer, Monaco Editor)
+```
+
+---
 
 ## Requirements
 
+Make sure you have the following installed:
+
 * Java 17+
 * Maven 3.9+
-* Internet access for Maven dependencies and cloning repositories
+* Node.js 18+ (Node.js 20 LTS recommended)
+* Internet access for:
 
-## Running the Backend
+    * Maven Central
+    * npm
+    * Cloning target GitHub repositories
+
+---
+
+## Running the Application
+
+Code Atlas consists of two applications, so run the backend and frontend in separate terminals.
+
+### Backend
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-The server starts at `http://localhost:8080`.
+The backend runs on:
 
-## API Usage
-
-### Import a Repository
-
-```bash
-curl -X POST http://localhost:8080/api/repos/import \
-  -H "Content-Type: application/json" \
-  -d '{"githubUrl": "https://github.com/spring-projects/spring-petclinic"}'
+```text
+http://localhost:8080
 ```
 
-The response includes:
-
-* `repoId`
-* `status`
-* `totalFiles`
-* `javaFileCount`
-* Nested `fileTree`
-
-A successful import returns a status of `READY`.
-
-### Get Repository Summary
+### Frontend
 
 ```bash
-curl http://localhost:8080/api/repos/{repoId}
+cd frontend
+
+# First time only
+npm install
+
+npm run dev
 ```
 
-Returns the indexed repository summary and file tree.
+The frontend runs on:
 
-### Get Parsed Classes
-
-```bash
-curl http://localhost:8080/api/repos/{repoId}/classes
+```text
+http://localhost:5173
 ```
 
-The response contains:
+Open `http://localhost:5173` in your browser.
 
-* `classes`
+Paste a public GitHub repository URL, for example:
 
-    * Name
-    * Package
-    * Kind
-    * Superclass
-    * Implemented interfaces
-    * Fields
-    * Methods
-    * Imports
-* `parseFailures`
+```text
+https://github.com/spring-projects/spring-petclinic
+```
 
-    * Files JavaParser could not successfully parse
+Then click **Import**.
+
+---
+
+## API Endpoints
+
+The backend endpoints can also be tested directly.
+
+### Import Repository
+
+```http
+POST /api/repos/import
+```
+
+Request body:
+
+```json
+{
+  "githubUrl": "https://github.com/spring-projects/spring-petclinic"
+}
+```
+
+### Repository Summary and File Tree
+
+```http
+GET /api/repos/{repoId}
+```
+
+Returns repository information and its indexed file tree.
+
+### Parsed Classes
+
+```http
+GET /api/repos/{repoId}/classes
+```
+
+Returns parsed Java classes and any recorded parse failures.
+
+### File Content
+
+```http
+GET /api/repos/{repoId}/files?path=...
+```
+
+Returns the raw contents of a file from the imported repository.
+
+---
 
 ## Design Decisions
 
-### Shallow Cloning
+### Shallow Clone (`depth=1`)
 
-Repositories are cloned with `depth=1`.
+Code Atlas currently needs only the latest snapshot of a repository, not its complete Git history.
 
-Code Atlas currently analyzes only the latest repository snapshot, so downloading the full Git history would add storage and import time without providing useful functionality.
+Using a shallow clone:
+
+* Reduces download size
+* Makes imports faster
+* Avoids storing Git history that the application does not currently use
+
+---
 
 ### In-Memory Repository Registry
 
-Repository state is stored in a thread-safe `ConcurrentHashMap` through `RepoRegistry`.
+`RepoRegistry` uses a `ConcurrentHashMap`.
 
-For the current single-instance application, this keeps the architecture simple. Persistent storage can be introduced when requirements such as restart persistence or multiple application instances make it necessary.
+For a single-instance demo application, this keeps the architecture simple without introducing a database unnecessarily.
 
-### Synchronous Import Pipeline
+A database becomes useful when Code Atlas needs features such as:
 
-Cloning, indexing, and parsing currently happen within the import request.
+* Persistence across application restarts
+* Multiple backend instances
+* Long-term repository storage
 
-This is sufficient for small and medium repositories. If repository size begins causing unacceptable request times, the import process can move to an asynchronous job model with status polling.
+Until then, an in-memory registry is sufficient.
 
-### Source-Focused Indexing
+---
 
-Generated and dependency directories such as `.git`, `target`, `build`, and `node_modules` are excluded from indexing.
+### Synchronous Repository Import
 
-This keeps the resulting file tree focused on the repository's actual source code.
+Cloning, indexing, and parsing currently happen within the same request.
+
+For small and medium-sized repositories, this keeps the implementation straightforward.
+
+If repository imports eventually become slow enough to affect usability, the import process can be moved to an asynchronous job with a polling/status endpoint.
+
+---
+
+### Ignored Directories
+
+Generated and dependency directories are excluded during repository indexing.
+
+Examples include:
+
+```text
+.git/
+target/
+build/
+node_modules/
+```
+
+This ensures that the file tree primarily represents source code rather than build output or downloaded dependencies.
+
+---
 
 ### Top-Level Types Only
 
-The current parser extracts top-level:
+The current parser focuses on top-level:
 
 * Classes
 * Interfaces
 * Enums
 
-Nested classes, records, and annotation declarations are intentionally outside the initial scope.
+Nested classes, inner classes, records, and annotation declarations are intentionally outside the v1 scope.
 
-The planned dependency graph only requires top-level types, so deeper parsing can be added later if a feature requires it.
+The planned dependency graph primarily requires top-level types, so deeper parsing is deferred until there is a concrete need for it.
 
-### Parse Failure Isolation
+---
 
-Parsing failures are handled independently for each source file.
+### Per-File Parse Failure Isolation
 
-A malformed or unsupported Java file is logged and added to `parseFailures` without interrupting the rest of the import.
+A malformed or unsupported Java file does not cause the entire repository import to fail.
 
-This behavior has been tested against `spring-petclinic`. One test file using modern `instanceof` pattern matching was unsupported by JavaParser's default language level, but the failure remained isolated while the other **43 classes were parsed successfully**.
+Instead, the file is:
 
-## Roadmap
+1. Caught during parsing
+2. Logged
+3. Added to `parseFailures`
+4. Skipped while the remaining files continue processing
 
-* [x] **Milestone 1 — Clone & Index**
+This behavior was validated using `spring-petclinic`.
+
+One test file used modern `instanceof` pattern matching that JavaParser's default language level did not recognize. That failure was isolated to the individual file while the other **43 classes** were parsed successfully.
+
+---
+
+### Path-Traversal Protection
+
+The file-serving endpoint:
+
+```http
+GET /api/repos/{repoId}/files?path=...
+```
+
+does not blindly trust the requested path.
+
+The backend:
+
+1. Resolves the requested path against the repository root.
+2. Normalizes the resulting path.
+3. Verifies that it still belongs inside the cloned repository directory.
+4. Reads the file only after validation.
+
+Without this check, a malicious path such as:
+
+```text
+../../../etc/passwd
+```
+
+could potentially escape the repository directory and attempt to access arbitrary files on the server.
+
+---
+
+### Recursive File Tree Rendering
+
+The frontend's `FileTreeNode` component recursively renders itself for each child node.
+
+This mirrors the recursive structure returned by the backend:
+
+```text
+src/
+├── main/
+│   ├── java/
+│   │   └── Application.java
+│   └── resources/
+│       └── application.properties
+└── test/
+    └── java/
+        └── ApplicationTests.java
+```
+
+Each directory node maintains its own expanded/collapsed state.
+
+---
+
+## Milestones
+
+* [x] **1. Clone + Index**
 
     * Shallow cloning with JGit
     * Repository file-tree traversal
-    * Java source detection
+    * `.java` file detection
 
-* [x] **Milestone 2 — JavaParser Integration**
+* [x] **2. JavaParser Integration**
 
-    * Classes, interfaces, and enums
-    * Fields and methods
+    * Classes
+    * Fields
+    * Methods
     * Imports
-    * Inheritance and implemented interfaces
+    * Inheritance
     * Per-file parse failure isolation
 
-* [ ] **Milestone 3 — Code Explorer**
+* [x] **3. File Explorer + Monaco Code Viewer**
 
-    * Frontend file explorer
-    * Monaco code viewer
-    * Backend API integration
+    * Recursive file explorer
+    * File selection
+    * Backend file-content API
+    * Monaco Editor integration
+    * Java syntax highlighting
 
-* [ ] **Milestone 4 — Repository Statistics**
+* [ ] **4. Repository Statistics**
 
-    * Statistics derived from parsed repository metadata
+    * Statistics derived from the metadata generated during Milestone 2
 
-* [ ] **Milestone 5 — Dependency Graph**
+* [ ] **5. Class Dependency Graph**
 
-    * Interactive class dependency visualization using React Flow
-    * Core visualization feature of Code Atlas
+    * Interactive visualization using React Flow
+    * Planned centerpiece feature of Code Atlas
 
-* [ ] **Milestone 6 — Search**
+* [ ] **6. Search**
 
     * Search by class name
     * Search by method name
