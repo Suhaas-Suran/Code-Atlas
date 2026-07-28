@@ -12,6 +12,8 @@ import com.suhaas.codeatlas.service.RepoRegistry;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import com.suhaas.codeatlas.dto.GraphResponse;
+import com.suhaas.codeatlas.service.DependencyGraphService;
 
 @RestController
 @RequestMapping("/api/repos")
@@ -22,15 +24,18 @@ public class RepoController {
     private final RepoRegistry repoRegistry;
     private final FileContentService fileContentService;
     private final StatsService statsService;
+    private final DependencyGraphService dependencyGraphService;
 
     public RepoController(RepoImportService repoImportService,
                           RepoRegistry repoRegistry,
                           FileContentService fileContentService,
-                          StatsService statsService) {
+                          StatsService statsService,
+                          DependencyGraphService dependencyGraphService) {
         this.repoImportService = repoImportService;
         this.repoRegistry = repoRegistry;
         this.fileContentService = fileContentService;
         this.statsService = statsService;
+        this.dependencyGraphService = dependencyGraphService;
     }
 
     @PostMapping("/import")
@@ -62,6 +67,13 @@ public class RepoController {
     public RepoStatsResponse getStats(@PathVariable String repoId) {
         IndexedRepository repo = findOrThrow(repoId);
         return statsService.computeStats(repo);
+    }
+
+    @GetMapping("/{repoId}/graph")
+    public GraphResponse getGraph(@PathVariable String repoId) {
+        IndexedRepository repo = findOrThrow(repoId);
+        DependencyGraphService.Graph graph = dependencyGraphService.buildGraph(repo.getParsedClasses());
+        return new GraphResponse(repoId, graph.nodes, graph.edges);
     }
 
     private IndexedRepository findOrThrow(String repoId) {
