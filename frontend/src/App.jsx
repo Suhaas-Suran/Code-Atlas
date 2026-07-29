@@ -16,6 +16,8 @@ function App() {
     const [selectedPath, setSelectedPath] = useState(null);
     const [fileContent, setFileContent] = useState('');
     const [fileLoading, setFileLoading] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState([]);
 
     useEffect(() => {
         if (!repo) return;
@@ -71,6 +73,30 @@ function App() {
         }
     }
 
+    async function handleSearch(query) {
+        setSearchQuery(query);
+        if (!query.trim()) {
+            setSearchResults([]);
+            return;
+        }
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/api/repos/${repo.repoId}/search?q=${encodeURIComponent(query)}`
+            );
+            const data = await response.json();
+            setSearchResults(data.results);
+        } catch {
+            setSearchResults([]);
+        }
+    }
+
+    function handleResultClick(result) {
+        setViewMode('explorer');
+        handleFileSelect(result.filePath);
+        setSearchResults([]);
+        setSearchQuery('');
+    }
+
     if (repo) {
         return (
             <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'sans-serif' }}>
@@ -101,6 +127,32 @@ function App() {
                     >
                         Dependency Graph
                     </button>
+
+                    <div style={{ position: 'relative', marginLeft: 'auto', marginRight: '1rem', alignSelf: 'center' }}>
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => handleSearch(e.target.value)}
+                            placeholder="Search classes, methods, files..."
+                            style={{ padding: '0.3rem 0.5rem', width: '250px' }}
+                        />
+                        {searchResults.length > 0 && (
+                            <div style={{
+                                position: 'absolute', top: '100%', right: 0, width: '350px', maxHeight: '400px',
+                                overflowY: 'auto', background: 'white', border: '1px solid #ccc', zIndex: 10,
+                            }}>
+                                {searchResults.map((r, i) => (
+                                    <div
+                                        key={i}
+                                        onClick={() => handleResultClick(r)}
+                                        style={{ padding: '0.5rem', cursor: 'pointer', borderBottom: '1px solid #eee', fontSize: '0.85rem' }}
+                                    >
+                                        <span style={{ fontWeight: 'bold', color: '#2563eb' }}>[{r.type}]</span> {r.label}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </div>
 
                 <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
