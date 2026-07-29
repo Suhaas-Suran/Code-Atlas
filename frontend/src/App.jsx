@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
 import FileTreeNode from './FileTreeNode';
+import GraphView from './GraphView';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -10,6 +11,7 @@ function App() {
     const [error, setError] = useState(null);
     const [repo, setRepo] = useState(null);
     const [stats, setStats] = useState(null);
+    const [viewMode, setViewMode] = useState('explorer');
 
     const [selectedPath, setSelectedPath] = useState(null);
     const [fileContent, setFileContent] = useState('');
@@ -71,37 +73,74 @@ function App() {
 
     if (repo) {
         return (
-            <div style={{ display: 'flex', height: '100vh', fontFamily: 'sans-serif' }}>
-                <div style={{ width: '300px', overflowY: 'auto', borderRight: '1px solid #ccc', padding: '0.5rem' }}>
-                    <h3 style={{ fontSize: '0.9rem', wordBreak: 'break-all' }}>{repo.githubUrl}</h3>
-                    <p style={{ fontSize: '0.8rem', color: '#666' }}>
-                        {repo.totalFiles} files, {repo.javaFileCount} Java
-                    </p>
-                    {stats && (
-                        <div style={{ fontSize: '0.75rem', color: '#444', marginBottom: '0.5rem' }}>
-                            <div>{stats.classCount} classes · {stats.interfaceCount} interfaces</div>
-                            <div>{stats.controllerCount} controllers · {stats.serviceCount} services · {stats.repositoryCount} repos</div>
-                        </div>
-                    )}
-                    <FileTreeNode
-                        node={repo.fileTree}
-                        onFileSelect={handleFileSelect}
-                        selectedPath={selectedPath}
-                    />
+            <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'sans-serif' }}>
+                <div style={{ display: 'flex', borderBottom: '1px solid #ccc' }}>
+                    <button
+                        onClick={() => setViewMode('explorer')}
+                        style={{
+                            padding: '0.5rem 1rem',
+                            border: 'none',
+                            borderBottom: viewMode === 'explorer' ? '2px solid #2563eb' : '2px solid transparent',
+                            background: 'none',
+                            cursor: 'pointer',
+                            fontWeight: viewMode === 'explorer' ? 'bold' : 'normal',
+                        }}
+                    >
+                        Explorer
+                    </button>
+                    <button
+                        onClick={() => setViewMode('graph')}
+                        style={{
+                            padding: '0.5rem 1rem',
+                            border: 'none',
+                            borderBottom: viewMode === 'graph' ? '2px solid #2563eb' : '2px solid transparent',
+                            background: 'none',
+                            cursor: 'pointer',
+                            fontWeight: viewMode === 'graph' ? 'bold' : 'normal',
+                        }}
+                    >
+                        Dependency Graph
+                    </button>
                 </div>
 
-                <div style={{ flex: 1 }}>
-                    {selectedPath ? (
-                        <Editor
-                            height="100%"
-                            language={selectedPath.endsWith('.java') ? 'java' : 'plaintext'}
-                            value={fileLoading ? '// Loading...' : fileContent}
-                            options={{ readOnly: true, minimap: { enabled: false } }}
-                        />
+                <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+                    {viewMode === 'explorer' ? (
+                        <>
+                            <div style={{ width: '300px', overflowY: 'auto', borderRight: '1px solid #ccc', padding: '0.5rem' }}>
+                                <h3 style={{ fontSize: '0.9rem', wordBreak: 'break-all' }}>{repo.githubUrl}</h3>
+                                <p style={{ fontSize: '0.8rem', color: '#666' }}>
+                                    {repo.totalFiles} files, {repo.javaFileCount} Java
+                                </p>
+                                {stats && (
+                                    <div style={{ fontSize: '0.75rem', color: '#444', marginBottom: '0.5rem' }}>
+                                        <div>{stats.classCount} classes · {stats.interfaceCount} interfaces</div>
+                                        <div>{stats.controllerCount} controllers · {stats.serviceCount} services · {stats.repositoryCount} repos</div>
+                                    </div>
+                                )}
+                                <FileTreeNode
+                                    node={repo.fileTree}
+                                    onFileSelect={handleFileSelect}
+                                    selectedPath={selectedPath}
+                                />
+                            </div>
+
+                            <div style={{ flex: 1 }}>
+                                {selectedPath ? (
+                                    <Editor
+                                        height="100%"
+                                        language={selectedPath.endsWith('.java') ? 'java' : 'plaintext'}
+                                        value={fileLoading ? '// Loading...' : fileContent}
+                                        options={{ readOnly: true, minimap: { enabled: false } }}
+                                    />
+                                ) : (
+                                    <div style={{ padding: '2rem', color: '#666' }}>
+                                        Select a file from the tree to view its contents.
+                                    </div>
+                                )}
+                            </div>
+                        </>
                     ) : (
-                        <div style={{ padding: '2rem', color: '#666' }}>
-                            Select a file from the tree to view its contents.
-                        </div>
+                        <GraphView repoId={repo.repoId} />
                     )}
                 </div>
             </div>
