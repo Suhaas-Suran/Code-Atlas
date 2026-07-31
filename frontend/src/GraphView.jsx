@@ -7,17 +7,13 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 const COLUMN_WIDTH = 280;
 const ROW_HEIGHT = 90;
 
-const KIND_COLORS = {
-    CLASS: '#d6e8ff',
-    INTERFACE: '#d6ffe0',
-    ENUM: '#ffe8d6',
+const KIND_STYLE = {
+    CLASS: { background: '#182238', border: '#3E6E68' },
+    INTERFACE: { background: '#182238', border: '#C9A227' },
+    ENUM: { background: '#182238', border: '#C1502E' },
 };
 
-const EDGE_COLORS = {
-    EXTENDS: '#2563eb',
-    IMPLEMENTS: '#16a34a',
-    USES: '#999',
-};
+const EDGE_COLORS = { EXTENDS: '#C9A227', IMPLEMENTS: '#4FB3A6', USES: '#5B6B8C' };
 
 function layoutGraph(nodes, edges) {
     const packages = [...new Set(nodes.map((n) => n.packageName))].sort();
@@ -28,17 +24,20 @@ function layoutGraph(nodes, edges) {
         const col = packageIndex.get(n.packageName);
         const row = countPerPackage.get(n.packageName) || 0;
         countPerPackage.set(n.packageName, row + 1);
+        const kindStyle = KIND_STYLE[n.kind] || { background: '#182238', border: '#5B6B8C' };
 
         return {
             id: n.id,
             position: { x: col * COLUMN_WIDTH, y: row * ROW_HEIGHT },
             data: { label: n.label },
             baseStyle: {
-                background: KIND_COLORS[n.kind] || '#eee',
-                border: '1px solid #999',
-                borderRadius: 4,
+                background: kindStyle.background,
+                border: `1.5px solid ${kindStyle.border}`,
+                borderRadius: 5,
                 padding: 8,
                 fontSize: 12,
+                fontFamily: 'IBM Plex Mono, monospace',
+                color: '#EAEEF6',
                 width: 180,
             },
         };
@@ -50,7 +49,14 @@ function layoutGraph(nodes, edges) {
         target: e.target,
         label: e.type,
         edgeType: e.type,
-        baseStyle: { stroke: EDGE_COLORS[e.type] || '#999' },
+        labelStyle: { fill: '#8A97B5', fontFamily: 'IBM Plex Mono, monospace', fontSize: 9 },
+        labelBgStyle: { fill: '#131E33', stroke: '#253352', strokeWidth: 1 },
+        labelBgPadding: [4, 2],
+        labelBgBorderRadius: 3,
+        baseStyle: {
+            stroke: EDGE_COLORS[e.type] || '#5B6B8C',
+            strokeDasharray: e.type === 'USES' ? '4 3' : undefined,
+        },
     }));
 
     return { positionedNodes, positionedEdges };
@@ -60,6 +66,7 @@ function GraphView({ repoId }) {
     const [graphData, setGraphData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selectedNodeId, setSelectedNodeId] = useState(null);
+    const [interactive, setInteractive] = useState(true);
 
     useEffect(() => {
         fetch(`${API_BASE_URL}/api/repos/${repoId}/graph`)
@@ -73,27 +80,21 @@ function GraphView({ repoId }) {
         return layoutGraph(graphData.nodes, graphData.edges);
     }, [graphData]);
 
-    // Re-derive display styling whenever the selection changes - the underlying
-    // graph structure (positionedNodes/positionedEdges) never changes here.
     const { displayNodes, displayEdges } = useMemo(() => {
         if (!selectedNodeId) {
-            const displayNodes = positionedNodes.map((n) => ({ ...n, style: n.baseStyle }));
-            const displayEdges = positionedEdges.map((e) => ({
-                ...e,
-                style: e.baseStyle,
-                animated: e.edgeType === 'USES',
-            }));
-            return { displayNodes, displayEdges };
+            return {
+                displayNodes: positionedNodes.map((n) => ({ ...n, style: n.baseStyle })),
+                displayEdges: positionedEdges.map((e) => ({
+                    ...e, style: e.baseStyle, animated: e.edgeType === 'USES',
+                })),
+            };
         }
 
         const connectedEdges = positionedEdges.filter(
             (e) => e.source === selectedNodeId || e.target === selectedNodeId
         );
         const connectedNodeIds = new Set([selectedNodeId]);
-        connectedEdges.forEach((e) => {
-            connectedNodeIds.add(e.source);
-            connectedNodeIds.add(e.target);
-        });
+        connectedEdges.forEach((e) => { connectedNodeIds.add(e.source); connectedNodeIds.add(e.target); });
         const connectedEdgeIds = new Set(connectedEdges.map((e) => e.id));
 
         const displayNodes = positionedNodes.map((n) => ({
@@ -101,7 +102,7 @@ function GraphView({ repoId }) {
             style: {
                 ...n.baseStyle,
                 opacity: connectedNodeIds.has(n.id) ? 1 : 0.12,
-                boxShadow: n.id === selectedNodeId ? '0 0 0 2px #1e293b' : 'none',
+                boxShadow: n.id === selectedNodeId ? '0 0 0 2px #C9A227' : 'none',
             },
         }));
 
@@ -109,7 +110,7 @@ function GraphView({ repoId }) {
             const isConnected = connectedEdgeIds.has(e.id);
             return {
                 ...e,
-                style: { ...e.baseStyle, opacity: isConnected ? 1 : 0.08 },
+                style: { ...e.baseStyle, opacity: isConnected ? 1 : 0.06 },
                 animated: isConnected && e.edgeType === 'USES',
                 zIndex: isConnected ? 1 : 0,
             };
@@ -118,31 +119,40 @@ function GraphView({ repoId }) {
         return { displayNodes, displayEdges };
     }, [positionedNodes, positionedEdges, selectedNodeId]);
 
-    const handleNodeClick = useCallback((_event, node) => {
+    const handleNodeClick = useCallback((_e, node) => {
         setSelectedNodeId((prev) => (prev === node.id ? null : node.id));
     }, []);
+    const handlePaneClick = useCallback(() => setSelectedNodeId(null), []);
 
-    const handlePaneClick = useCallback(() => {
-        setSelectedNodeId(null);
-    }, []);
-
-    if (loading) return <div style={{ padding: '2rem' }}>Loading graph...</div>;
+    if (loading) return <div style={{ padding: '2rem', color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>loading graph…</div>;
     if (!graphData || graphData.nodes.length === 0) {
-        return <div style={{ padding: '2rem' }}>No classes found to graph.</div>;
+        return <div style={{ padding: '2rem', color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>no classes found to graph</div>;
     }
 
     return (
-        <div style={{ height: 'calc(100vh - 41px)', width: '100%' }}>
+        <div style={{ height: 'calc(100vh - 48px)', width: '100%', background: '#0D1524' }}>
             <ReactFlow
                 nodes={displayNodes}
                 edges={displayEdges}
                 onNodeClick={handleNodeClick}
                 onPaneClick={handlePaneClick}
+                proOptions={{ hideAttribution: true }}
+                nodesDraggable={interactive}
+                nodesConnectable={interactive}
+                elementsSelectable={interactive}
+                panOnDrag={interactive}
+                zoomOnScroll={interactive}
+                zoomOnPinch={interactive}
+                zoomOnDoubleClick={interactive}
                 fitView
             >
-                <Background />
-                <Controls />
-                <MiniMap />
+                <Background color="#22304C" gap={18} />
+                <Controls onInteractiveChange={setInteractive} />
+                <MiniMap
+                    style={{ background: '#131E33' }}
+                    maskColor="rgba(13,21,36,0.7)"
+                    nodeColor={(n) => n.style?.border || '#5B6B8C'}
+                />
             </ReactFlow>
         </div>
     );
