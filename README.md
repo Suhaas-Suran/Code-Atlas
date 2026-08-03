@@ -245,6 +245,8 @@ Search executes instantly without debounce for current repository sizes.
 
 </details>
 
+---
+
 # Milestones
 
 - ✅ Repository cloning and indexing
