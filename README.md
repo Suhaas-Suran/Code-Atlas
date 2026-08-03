@@ -1,114 +1,134 @@
-# Code Atlas
-
-> A full-stack code exploration tool for understanding Java/Spring Boot repositories without reading every file manually.
-
 <p align="center">
-  <img src="docs/Demo.gif" alt="Code Atlas Demo" width="100%">
+  <h1 align="center">🗺️ Code Atlas</h1>
+  <p align="center">
+    Understand Java codebases visually.
+  </p>
 </p>
 
----
+<p align="center">
+  <a href="https://d3ezvd60iyv7tk.cloudfront.net"><strong>🌐 Live Demo</strong></a>
+</p>
 
-## Features
+Code Atlas is a full-stack code exploration tool that helps developers understand the structure of a Java/Spring Boot repository without manually reading every file.
 
-* Import any public GitHub Java repository
-* Fast shallow cloning using JGit
-* Parse Java source into structured metadata with JavaParser
-* Browse source code through an IDE-like file explorer
-* View files with the Monaco Editor
-* Visualize class dependencies with an interactive graph
-* Search across classes, methods, and files
-* Gracefully recover from individual parsing failures
+Simply paste a public GitHub repository URL and Code Atlas will:
 
----
+- Clone the repository
+- Parse every Java source file
+- Build structured metadata
+- Visualize class dependencies
+- Browse source code
+- Search across the entire project
 
-## How it works
-
-1. Paste a public GitHub repository URL.
-2. The backend performs a shallow clone using JGit.
-3. The repository is indexed and every `.java` file is discovered.
-4. JavaParser extracts classes, interfaces, enums, methods, fields, imports, and inheritance.
-5. The frontend displays an IDE-style file explorer and source viewer.
-6. A dependency graph visualizes relationships between classes.
-7. Search lets you instantly jump to classes, methods, or files.
-
-If a file fails to parse, the failure is recorded and skipped without interrupting the rest of the import.
+![Code Atlas Demo](docs/Demo.gif)
 
 ---
 
-## Architecture
+# Features
+
+- 🚀 Import any public GitHub repository
+- ⚡ Fast shallow cloning using JGit
+- 📦 JavaParser-based source code analysis
+- 📂 IDE-style file explorer
+- 📝 Monaco code editor
+- 🕸 Interactive class dependency graph
+- 📊 Repository statistics
+- 🔍 Search across classes, methods, and files
+- 🛡 Per-file parse failure isolation
+
+---
+
+# Architecture
 
 ```text
-               GitHub Repository
-                       │
-                       ▼
-                 JGit Clone
-                       │
-                       ▼
-                Repository Indexer
-                       │
-                       ▼
-                 JavaParser AST
-                       │
-        ┌──────────────┼──────────────┐
-        ▼              ▼              ▼
- File Explorer     Search API   Dependency Graph
-        │              │              │
-        └──────────────┼──────────────┘
-                       ▼
-                 React Frontend
+                GitHub Repository
+                        │
+                        ▼
+                 JGit Shallow Clone
+                        │
+                        ▼
+                  Java File Indexer
+                        │
+                        ▼
+                   JavaParser Engine
+                        │
+                        ▼
+             Structured Repository Model
+                        │
+             ┌──────────┴──────────┐
+             ▼                     ▼
+      Spring Boot REST API    Dependency Graph
+             │
+             ▼
+ React + Monaco + React Flow Frontend
 ```
 
 ---
 
-## Tech Stack
+# Tech Stack
 
-| Backend     | Frontend      |
-| ----------- | ------------- |
-| Java 17     | React         |
-| Spring Boot | Vite          |
-| Maven       | React Flow    |
-| JGit        | Monaco Editor |
-| JavaParser  | Axios         |
+## Backend
+
+- Java 17
+- Spring Boot
+- JGit
+- JavaParser
+- Maven
+
+## Frontend
+
+- React
+- Vite
+- Monaco Editor
+- React Flow
+
+## Cloud
+
+- AWS Elastic Beanstalk
+- Amazon S3
+- CloudFront
+- AWS WAF
 
 ---
 
-## Project Structure
+# Project Structure
 
 ```text
 code-atlas/
 ├── backend/          Spring Boot API
 ├── frontend/         React + Vite application
-└── docs/
-    └── Demo.gif
+├── docs/             Demo GIF and documentation
+└── README.md
 ```
 
 ---
 
-## Requirements
+# Running Locally
 
-* Java 17+
-* Maven 3.9+
-* Node.js 18+ (20 LTS recommended)
-* Internet access for Maven, npm, and cloning public repositories
+## Prerequisites
+
+- Java 17+
+- Maven 3.9+
+- Node.js 18+ (20 LTS recommended)
 
 ---
 
-## Running Locally
-
-### Backend
+## Backend
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-Runs at:
+Runs on:
 
 ```
 http://localhost:8080
 ```
 
-### Frontend
+---
+
+## Frontend
 
 ```bash
 cd frontend
@@ -116,122 +136,136 @@ npm install
 npm run dev
 ```
 
-Runs at:
+Runs on:
 
 ```
 http://localhost:5173
 ```
 
-Open the frontend and import any public Java repository, for example:
+Open:
 
 ```
-https://github.com/spring-projects/spring-petclinic
+http://localhost:5173
 ```
 
----
-
-## REST API
-
-| Method | Endpoint                             | Description                        |
-| ------ | ------------------------------------ | ---------------------------------- |
-| POST   | `/api/repos/import`                  | Import a repository                |
-| GET    | `/api/repos/{repoId}`                | Repository summary and file tree   |
-| GET    | `/api/repos/{repoId}/classes`        | Parsed classes and parse failures  |
-| GET    | `/api/repos/{repoId}/files?path=...` | Raw source file                    |
-| GET    | `/api/repos/{repoId}/stats`          | Repository statistics              |
-| GET    | `/api/repos/{repoId}/graph`          | Dependency graph                   |
-| GET    | `/api/repos/{repoId}/search?q=...`   | Search classes, methods, and files |
+Paste a public GitHub repository URL (for example, `https://github.com/spring-projects/spring-petclinic`) and click **Chart it**.
 
 ---
 
-## Design Decisions
+# REST API
 
-<details>
-<summary><strong>Import Pipeline</strong></summary>
-
-* Uses **shallow cloning (`depth=1`)** since only the latest repository snapshot is needed.
-* Repository metadata is stored in an in-memory `ConcurrentHashMap`.
-* Import runs synchronously, keeping the architecture simple for a single-instance application.
-* Build artifacts and generated folders (`target`, `build`, `.git`, `node_modules`, etc.) are ignored during indexing.
-
-</details>
-
-<details>
-<summary><strong>Parsing</strong></summary>
-
-* Parses top-level classes, interfaces, and enums.
-* Extracts fields, methods, inheritance, and imports.
-* Parse failures are isolated per file so one malformed file never aborts an import.
-
-</details>
-
-<details>
-<summary><strong>File Serving</strong></summary>
-
-* All requested paths are normalized before reading files.
-* Prevents directory traversal attacks such as `../../../etc/passwd`.
-
-</details>
-
-<details>
-<summary><strong>Repository Statistics</strong></summary>
-
-* Controller, service, and repository counts are inferred from naming conventions.
-* Keeps statistics framework-agnostic without depending on annotations.
-
-</details>
-
-<details>
-<summary><strong>Dependency Graph</strong></summary>
-
-* Builds relationships using heuristic type resolution.
-* Uses imports to disambiguate duplicate class names.
-* Groups nodes by package using a lightweight grid layout.
-* Selection highlighting is computed client-side for instant interaction.
-
-</details>
-
-<details>
-<summary><strong>Search</strong></summary>
-
-* Searches classes, methods, and file names.
-* Results are capped at 50 entries.
-* Duplicate class/file matches are automatically removed.
-
-</details>
+| Method | Endpoint | Description |
+|---------|----------|-------------|
+| POST | `/api/repos/import` | Import repository |
+| GET | `/api/repos/{repoId}` | Repository summary |
+| GET | `/api/repos/{repoId}/classes` | Parsed classes |
+| GET | `/api/repos/{repoId}/files?path=...` | File contents |
+| GET | `/api/repos/{repoId}/stats` | Repository statistics |
+| GET | `/api/repos/{repoId}/graph` | Dependency graph |
+| GET | `/api/repos/{repoId}/search?q=...` | Search repository |
 
 ---
 
-## Milestones
+# Deployment
 
-* ✅ Repository import and indexing
-* ✅ JavaParser integration
-* ✅ Monaco Editor source viewer
-* ✅ Repository statistics
-* ✅ Interactive dependency graph
-* ✅ Full-text search
+| Component | Technology |
+|------------|------------|
+| Backend | AWS Elastic Beanstalk |
+| Frontend | Amazon S3 |
+| CDN | CloudFront |
+| Security | AWS WAF + Origin Access Control |
+| Storage | In-memory (`ConcurrentHashMap`) |
+
+### Infrastructure
+
+- Spring Boot deployed as a single-instance Elastic Beanstalk application.
+- Static frontend hosted on Amazon S3.
+- Separate CloudFront distributions provide HTTPS for both frontend and backend.
+- Backend CloudFront disables caching and forwards all HTTP methods.
+- S3 bucket is private and accessible only through Origin Access Control (OAC).
+- AWS WAF rate limiting protects both distributions.
+- No database is used; imported repositories are stored in memory.
 
 ---
 
-## Future Improvements
+# Design Decisions
 
-* Deploy to a live URL (backend + frontend hosting) — in progress
-* REST endpoint detection, call graphs, code smell analysis — deliberately
-  cut from v1 to keep scope tight and shippable; genuine v1.5/v2 ideas if
-  this project continues past the initial portfolio goal
+<details> <summary><strong>Import Pipeline</strong></summary>
+
+Uses shallow cloning (depth=1) because only the latest repository snapshot is needed.
+Ignores .git, target, build, and node_modules.
+Uses an in-memory ConcurrentHashMap instead of a database.
+Import runs synchronously to keep the architecture simple for v1.
+
+</details>
+
+<details> <summary><strong>Parsing</strong></summary>
+
+Parses top-level classes, interfaces, and enums.
+Individual parse failures are recorded without stopping the import.
+Successfully validated on real Spring Boot repositories.
+
+</details>
+
+<details> <summary><strong>File Serving</strong></summary>
+
+Normalizes requested paths before reading files.
+Prevents path traversal outside the cloned repository.
+
+</details>
+
+<details> <summary><strong>Repository Statistics</strong></summary>
+
+Controller, Service, and Repository counts are inferred using naming conventions rather than framework annotations.
+
+</details>
+
+<details> <summary><strong>Dependency Graph</strong></summary>
+
+Uses heuristic type resolution rather than full symbol resolution.
+Import statements disambiguate duplicate class names.
+Nodes are grouped by package.
+Highlighting is derived from state instead of rebuilding the graph.
+Lock mode disables all graph interactions.
+
+</details>
+
+<details> <summary><strong>Search</strong></summary>
+
+Search results are capped at 50 entries.
+Duplicate class/file matches are automatically removed.
+
+</details>
+
+<details> <summary><strong>Frontend</strong></summary>
+
+Recursive rendering mirrors the repository file tree.
+Repository display name is derived from the GitHub URL.
+Search executes instantly without debounce for current repository sizes.
+
+</details>
+
+# Milestones
+
+- ✅ Repository cloning and indexing
+- ✅ JavaParser integration
+- ✅ Monaco code viewer
+- ✅ Repository statistics
+- ✅ Interactive dependency graph
+- ✅ Repository search
+- ✅ AWS deployment
 
 ---
 
-## Why I Built This
+# Future Improvements
 
-Reading an unfamiliar Java project file-by-file is slow. Existing tools either require importing the project into a heavyweight IDE or don't provide a high-level structural overview.
+Potential v1.5/v2 features:
 
-Code Atlas focuses on answering questions like:
-
-* What classes exist?
-* How are they connected?
-* Where is a method defined?
-* Which classes depend on this one?
-* Where should I start reading?
-
-The goal is to reduce onboarding time by turning an unfamiliar repository into an interactive map that can be explored visually.
+- REST endpoint detection
+- Call graph visualization
+- Symbol resolution
+- Code smell analysis
+- Asynchronous imports
+- Background job queue
+- Persistent storage
+- Multi-user repository history
